@@ -1,0 +1,93 @@
+{
+	"pages": [
+		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationBarTitleText": "登录"
+			}
+		},
+		{
+			"path": "pages/game/game",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/game/level/level",
+			"style": {
+				"navigationBarTitleText": "关卡",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/game/level/level2",
+			"style": {
+				"navigationBarTitleText": "关卡",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/rank/rank",
+			"style": {
+				"navigationBarTitleText": "排行榜",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/profile/profile",
+			"style": {
+				"navigationBarTitleText": "我的"
+			}
+		},
+		{
+			"path": "pages/admin/admin",
+			"style": {
+				"navigationBarTitleText": "用户管理",
+				"navigationBarBackgroundColor": "#667eea",
+				"navigationBarTextStyle": "white"
+			}
+		},
+		{
+			"path": "pages/ling/pages/game/index",
+			"style": {
+				"navigationBarTitleText": "更多模式"
+			}
+		},
+		{
+			"path": "pages/ling/pages/mode/index",
+			"style": {
+				"navigationBarTitleText": "选择模式"
+			}
+		}
+
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "uni-app",
+		"navigationBarBackgroundColor": "#F8F8F8",
+		"backgroundColor": "#F8F8F8",
+		"app-plus": {
+			"background": "#efeff4"
+		}
+	},
+	"tabBar": {
+		"color": "#999999",
+		"selectedColor": "#007AFF",
+		"backgroundColor": "#FFFFFF",
+		"borderStyle": "black",
+		"list": [
+			{
+				"pagePath": "pages/game/game",
+				"text": "游戏"
+			},
+			{
+				"pagePath": "pages/rank/rank",
+				"text": "排行榜"
+			},
+			{
+				"pagePath": "pages/profile/profile",
+				"text": "我的"
+			}
+		]
+	}
+}

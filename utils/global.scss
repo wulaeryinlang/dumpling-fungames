@@ -1,0 +1,298 @@
+/* ============================================
+   消消乐游戏 - 全局样式
+   包含通用变量、动画、工具类
+   ============================================ */
+
+/* 主题色变量 */
+:root {
+  --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  --bg-dark-1: #1a1a2e;
+  --bg-dark-2: #16213e;
+  --bg-dark-3: #0f3460;
+  --accent-pink: #f093fb;
+  --accent-purple: #764ba2;
+  --accent-red: #e94560;
+  --text-primary: #2d3748;
+  --text-secondary: #718096;
+  --text-light: #ffffff;
+}
+
+/* ============================================
+   微信小程序全局样式适配
+   ============================================ */
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: linear-gradient(135deg, var(--bg-dark-1) 0%, var(--bg-dark-2) 50%, var(--bg-dark-3) 100%);
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  /* iOS 安全区域 */
+  padding-top: constant(safe-area-inset-top);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ============================================
+   通用动画
+   ============================================ */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-30rpx); }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.2); }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(30rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ============================================
+   通用布局
+   ============================================ */
+.container {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* 通用卡片 */
+.card {
+  background: rgba(255, 255, 255, 0.98);
+  border-radius: 40rpx;
+  padding: 60rpx 50rpx;
+  box-shadow: 0 20rpx 100rpx rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+/* ============================================
+   通用按钮
+   ============================================ */
+.btn {
+  background: var(--primary-gradient);
+  color: white;
+  border: none;
+  padding: 28rpx 60rpx;
+  font-size: 32rpx;
+  border-radius: 24rpx;
+  font-weight: bold;
+  box-shadow: 0 8rpx 40rpx rgba(102, 126, 234, 0.4);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn:active {
+  transform: scale(0.95);
+  box-shadow: 0 4rpx 20rpx rgba(102, 126, 234, 0.4);
+}
+
+/* ============================================
+   背景装饰通用样式
+   ============================================ */
+.bg-decoration {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-circle {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.15;
+}
+
+.bg-circle.circle-1 {
+  width: 400rpx;
+  height: 400rpx;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  top: -100rpx;
+  left: -100rpx;
+  animation: float 6s ease-in-out infinite;
+}
+
+.bg-circle.circle-2 {
+  width: 300rpx;
+  height: 300rpx;
+  background: linear-gradient(135deg, #f093fb, #f5576c);
+  top: 30%;
+  right: -80rpx;
+  animation: float 8s ease-in-out infinite;
+}
+
+.bg-circle.circle-3 {
+  width: 250rpx;
+  height: 250rpx;
+  background: linear-gradient(135deg, #4ecdc4, #44b3ab);
+  bottom: 10%;
+  left: 10%;
+  animation: float 7s ease-in-out infinite;
+}
+
+.bg-star {
+  position: absolute;
+  font-size: 40rpx;
+  opacity: 0.4;
+  animation: twinkle 3s ease-in-out infinite;
+}
+
+.bg-star.star-1 { top: 8%; left: 15%; animation-delay: 0s; }
+.bg-star.star-2 { top: 15%; right: 20%; animation-delay: 0.5s; }
+.bg-star.star-3 { top: 25%; left: 8%; animation-delay: 1s; }
+.bg-star.star-4 { top: 35%; right: 10%; animation-delay: 1.5s; }
+.bg-star.star-5 { top: 55%; left: 5%; animation-delay: 0.3s; }
+.bg-star.star-6 { top: 65%; right: 15%; animation-delay: 0.8s; }
+.bg-star.star-7 { top: 75%; left: 12%; animation-delay: 1.2s; }
+.bg-star.star-8 { top: 85%; right: 8%; animation-delay: 0.6s; }
+.bg-star.star-9 { top: 12%; left: 45%; animation-delay: 1.8s; }
+.bg-star.star-10 { top: 70%; left: 40%; animation-delay: 2s; }
+
+.bg-cloud {
+  position: absolute;
+  font-size: 80rpx;
+  opacity: 0.3;
+}
+
+.bg-cloud.cloud-1 {
+  top: 18%;
+  left: -100rpx;
+  animation: drift 20s linear infinite;
+}
+
+.bg-cloud.cloud-2 {
+  top: 45%;
+  right: -100rpx;
+  animation: drift 25s linear infinite reverse;
+}
+
+@keyframes drift {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(1000rpx); }
+}
+
+/* ============================================
+   页面容器通用样式
+   ============================================ */
+.page-container {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 120rpx 40rpx 40rpx;
+  padding-top: calc(120rpx + constant(safe-area-inset-top));
+  padding-top: calc(120rpx + env(safe-area-inset-top));
+  box-sizing: border-box;
+  background: linear-gradient(135deg, var(--bg-dark-1) 0%, var(--bg-dark-2) 50%, var(--bg-dark-3) 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+/* ============================================
+   通用卡片样式
+   ============================================ */
+.page-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20rpx);
+  -webkit-backdrop-filter: blur(20rpx);
+  border-radius: 40rpx;
+  padding: 60rpx 50rpx;
+  box-shadow: 0 20rpx 100rpx rgba(0, 0, 0, 0.3);
+  width: 100%;
+  max-width: 500px;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  border: 1rpx solid rgba(255, 255, 255, 0.5);
+  animation: scaleIn 0.3s ease-out;
+}
+
+/* ============================================
+   返回按钮
+   ============================================ */
+.back-btn {
+  position: relative;
+  background: rgba(118, 75, 162, 0.1);
+  border: 2rpx solid rgba(118, 75, 162, 0.3);
+  border-radius: 50%;
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44rpx;
+  color: var(--accent-purple);
+  padding: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4rpx 16rpx rgba(118, 75, 162, 0.15);
+}
+
+.back-btn::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--primary-gradient);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.back-btn::after {
+  border: none;
+}
+
+.back-btn:active {
+  transform: scale(0.85) translateX(-4rpx);
+  background: rgba(118, 75, 162, 0.2);
+  box-shadow: 0 2rpx 8rpx rgba(118, 75, 162, 0.25);
+}
+
+.back-btn:hover {
+  transform: translateX(-4rpx);
+  box-shadow: 0 6rpx 24rpx rgba(118, 75, 162, 0.25);
+}
+
+.back-btn-icon {
+  position: relative;
+  z-index: 1;
+}
+
+/* ============================================
+   工具类
+   ============================================ */
+.hidden {
+  display: none !important;
+}
+
+.text-gradient {
+  background: var(--primary-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
