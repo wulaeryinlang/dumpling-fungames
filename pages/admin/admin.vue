@@ -104,8 +104,8 @@
 	</view>
 
 	<!-- 新增/编辑弹窗 -->
-	<view class="modal-mask" v-if="showModal" @tap.self="closeModal">
-		<view class="modal-container">
+	<view class="modal-mask" v-if="showModal" @tap="closeModal">
+		<view class="modal-container" @tap.stop>
 			<view class="modal-header">
 				<text class="modal-title">{{ modalMode === 'add' ? '新增用户' : '编辑用户' }}</text>
 				<text class="modal-close" @tap="closeModal">✕</text>
