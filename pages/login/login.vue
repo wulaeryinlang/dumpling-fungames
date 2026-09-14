@@ -1,7 +1,16 @@
 <template>
 	<view class="container">
-		<view class="header">
-			<text class="title">{{ isRegister ? '注册' : '登录' }}</text>
+		<view class="bg-decoration">
+			<view class="bg-circle circle-1"></view>
+			<view class="bg-circle circle-2"></view>
+			<view class="bg-circle circle-3"></view>
+		</view>
+
+		<view class="login-card">
+		<view class="brand">
+			<image src="/static/icon/yaya.png" class="brand-icon" />
+			<text class="title">{{ isRegister ? '创建账号' : '欢迎回来' }}</text>
+			<text class="brand-sub">{{ isRegister ? '加入团子消消乐之旅' : '团子消消乐' }}</text>
 		</view>
 
 		<view class="form">
@@ -29,6 +38,7 @@
 					{{ isRegister ? '已有账号？去登录' : '没有账号？去注册' }}
 				</text>
 			</view>
+		</view>
 		</view>
 	</view>
 </template>
@@ -103,7 +113,9 @@
 							if (uni.$bgm) {
 								uni.$bgm.play()
 							}
-							uni.switchTab({ url: '/pages/game/game' })
+							// 根据角色跳转：超级管理员无游戏页，去排行榜
+							const target = res.user && res.user.role === 2 ? '/pages/rank/rank' : '/pages/game/game'
+							uni.reLaunch({ url: target })
 						}
 					}
 				} catch (error) {
@@ -116,57 +128,188 @@
 	}
 </script>
 
-<style>
+<style scoped>
 	.container {
-		padding: 40px 30px;
+		min-height: 100vh;
+		position: relative;
+		overflow: hidden;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: calc(40rpx + env(safe-area-inset-top)) 40rpx calc(40rpx + env(safe-area-inset-bottom));
+		box-sizing: border-box;
+		background:
+			radial-gradient(circle at 80% 15%, rgba(244, 147, 251, 0.22) 0%, transparent 50%),
+			radial-gradient(circle at 15% 80%, rgba(102, 126, 234, 0.25) 0%, transparent 50%),
+			linear-gradient(160deg, #1a1a2e 0%, #16213e 48%, #0f3460 100%);
 	}
-	.header {
+
+	.bg-decoration {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+
+	.bg-circle {
+		position: absolute;
+		border-radius: 50%;
+		opacity: 0.18;
+	}
+
+	.bg-circle.circle-1 {
+		width: 420rpx;
+		height: 420rpx;
+		background: linear-gradient(135deg, #667eea, #764ba2);
+		top: -120rpx;
+		left: -120rpx;
+		animation: floaty 6s ease-in-out infinite;
+	}
+
+	.bg-circle.circle-2 {
+		width: 320rpx;
+		height: 320rpx;
+		background: linear-gradient(135deg, #f093fb, #f5576c);
+		bottom: -80rpx;
+		right: -80rpx;
+		animation: floaty 7s ease-in-out infinite reverse;
+	}
+
+	.bg-circle.circle-3 {
+		width: 200rpx;
+		height: 200rpx;
+		background: linear-gradient(135deg, #4ecdc4, #44b3ab);
+		top: 45%;
+		left: -60rpx;
+		animation: floaty 8s ease-in-out infinite;
+	}
+
+	@keyframes floaty {
+		0%, 100% { transform: translateY(0); }
+		50% { transform: translateY(-40rpx); }
+	}
+
+	.login-card {
+		position: relative;
+		z-index: 1;
+		width: 100%;
+		max-width: 560rpx;
+		background: rgba(255, 255, 255, 0.12);
+		backdrop-filter: blur(30rpx);
+		-webkit-backdrop-filter: blur(30rpx);
+		border: 1rpx solid rgba(255, 255, 255, 0.2);
+		border-radius: 48rpx;
+		padding: 60rpx 50rpx;
+		box-shadow: 0 30rpx 80rpx rgba(0, 0, 0, 0.4);
+		animation: scaleUp 0.4s ease-out;
+		box-sizing: border-box;
+	}
+
+	@media screen and (min-width: 520px) {
+		.login-card {
+			max-width: 400px;
+		}
+	}
+
+	@keyframes scaleUp {
+		from { opacity: 0; transform: scale(0.92) translateY(30rpx); }
+		to { opacity: 1; transform: scale(1) translateY(0); }
+	}
+
+	.brand {
 		text-align: center;
-		margin-bottom: 40px;
+		margin-bottom: 48rpx;
 	}
+
+	.brand-icon {
+		width: 96rpx;
+		height: 96rpx;
+		margin-bottom: 12rpx;
+	}
+
 	.title {
-		font-size: 28px;
+		display: block;
+		font-size: 48rpx;
 		font-weight: bold;
-		color: #333;
+		background: linear-gradient(135deg, #ffd166, #f093fb, #a66bff);
+		-webkit-background-clip: text;
+		background-clip: text;
+		-webkit-text-fill-color: transparent;
 	}
-	.form {
-		background: #fff;
-		border-radius: 12px;
-		padding: 24px;
-		box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+
+	.brand-sub {
+		display: block;
+		margin-top: 12rpx;
+		font-size: 26rpx;
+		color: rgba(255, 255, 255, 0.65);
+		letter-spacing: 2rpx;
 	}
+
 	.input-group {
-		margin-bottom: 18px;
+		margin-bottom: 28rpx;
 	}
+
 	.label {
 		display: block;
-		font-size: 14px;
-		color: #666;
-		margin-bottom: 6px;
+		font-size: 26rpx;
+		color: rgba(255, 255, 255, 0.8);
+		margin-bottom: 12rpx;
+		font-weight: 500;
 	}
+
 	.input {
-		height: 44px;
-		border: 1px solid #e5e5e5;
-		border-radius: 8px;
-		padding: 0 12px;
-		font-size: 14px;
-		background: #fafafa;
-	}
-	.btn-primary {
-		margin-top: 10px;
-		background: #007AFF;
+		height: 92rpx;
+		border: 2rpx solid rgba(255, 255, 255, 0.15);
+		border-radius: 24rpx;
+		padding: 0 26rpx;
+		font-size: 30rpx;
+		background: rgba(255, 255, 255, 0.1);
 		color: #fff;
-		height: 46px;
-		line-height: 46px;
-		border-radius: 8px;
-		font-size: 16px;
+		transition: all 0.25s ease;
 	}
+
+	.input:focus {
+		border-color: rgba(166, 107, 255, 0.8);
+		background: rgba(255, 255, 255, 0.15);
+		box-shadow: 0 0 0 6rpx rgba(166, 107, 255, 0.15);
+	}
+
+	.btn-primary {
+		margin-top: 20rpx;
+		background: linear-gradient(135deg, #667eea 0%, #a66bff 100%);
+		color: #fff;
+		height: 96rpx;
+		line-height: 96rpx;
+		border-radius: 48rpx;
+		font-size: 34rpx;
+		font-weight: bold;
+		box-shadow: 0 14rpx 36rpx rgba(102, 126, 234, 0.4);
+		transition: all 0.2s ease;
+	}
+
+	.btn-primary::after {
+		border: none;
+	}
+
+	.btn-primary:active {
+		transform: scale(0.97);
+		box-shadow: 0 8rpx 28rpx rgba(102, 126, 234, 0.5);
+	}
+
+	.btn-primary[disabled] {
+		opacity: 0.7;
+		background: linear-gradient(135deg, #667eea, #a66bff);
+	}
+
 	.switch-box {
 		text-align: center;
-		margin-top: 16px;
+		margin-top: 28rpx;
 	}
+
 	.switch-text {
-		font-size: 14px;
-		color: #007AFF;
+		font-size: 27rpx;
+		color: rgba(255, 255, 255, 0.75);
 	}
 </style>

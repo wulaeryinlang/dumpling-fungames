@@ -2,6 +2,8 @@
 	<view class="game-container">
 		<!-- 背景图片 -->
 		<image class="bg-image" src="/static/IMG_20260616_204054.jpg" mode="aspectFill"></image>
+		<!-- 暗色渐变遮罩，统一主题氛围 -->
+		<view class="bg-overlay"></view>
 		
 		<!-- 顶部标题 -->
 		<view class="header">
@@ -22,24 +24,18 @@
 			<view class="levels-grid">
 				<template v-for="(item, index) in reversedLevels" :key="index">
 					<!-- 云朵分隔 - 在第15关和第16关之间 -->
-					<view 
+					<view
 						v-if="item.isCloud"
-						class="cloud-divider" 
+						class="cloud-divider"
 						:class="{ 'cloud-hidden': maxCompletedLevel >= 14 }"
 						@tap="showIceInfo"
 					>
-						<view class="cloud-shape">
-							<view class="cloud-main"></view>
-							<view class="cloud-puff cloud-puff-1"></view>
-							<view class="cloud-puff cloud-puff-2"></view>
-							<view class="cloud-puff cloud-puff-3"></view>
-							<view class="cloud-puff cloud-puff-4"></view>
+						<view class="cloud-badge">
+							<image class="ice-icon" src="/static/icon/123.png" mode="aspectFill" />
+							<view class="cloud-lock">🔒</view>
 						</view>
-						<view class="cloud-content">
-							<image class="ice-icon" src="/static/icon/123.jpg" mode="aspectFill" />
-							<view class="cloud-text">通关15关解锁</view>
-							<view class="cloud-hint">点击了解新效果</view>
-						</view>
+						<view class="cloud-text">通关 15 关解锁</view>
+						<view class="cloud-hint">点击了解新效果</view>
 					</view>
 					
 					<!-- 关卡节点 -->
@@ -141,11 +137,28 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- 薄荷团子说明弹窗 -->
+		<view v-if="showIceModal" class="modal-overlay" @tap="closeIceModal">
+			<view class="modal-content ice-modal-content" @tap.stop>
+				<view class="ice-modal-header">
+					<image class="ice-modal-icon" src="/static/icon/123.png" mode="aspectFill" />
+					<view class="modal-title">薄荷团子说明</view>
+				</view>
+				<view class="modal-body">
+					<text class="ice-modal-text">薄荷团子是一种特殊团子，它固定不动，无法参与消除。只有当旁边有团子消除时，薄荷才会一起消失。</text>
+				</view>
+				<view class="modal-footer">
+					<button class="btn-play" @tap="closeIceModal">知道了</button>
+				</view>
+			</view>
+		</view>
 	</view>
+	<tab-bar></tab-bar>
 </template>
 
 <script>
-import db from '@/utils/db.js'
+	import db from '@/utils/db.js'
 
 export default {
 	data() {
@@ -184,6 +197,7 @@ export default {
 			],
 			maxCompletedLevel: -1,
 			showLevelModal: false,
+			showIceModal: false,
 			selectedLevel: 0,
 			colors: ['#FF6B6B', '#4ECDC4', '#95E1D3', '#FFD93D', '#A8E6CF'],
 			levelStars: {},
@@ -464,12 +478,11 @@ export default {
 		},
 		
 		showIceInfo() {
-			uni.showModal({
-				title: '薄荷团子说明',
-				content: '薄荷团子是一种特殊团子，它固定不动，无法参与消除。只有当旁边有团子消除时，薄荷才会一起消失。',
-				showCancel: false,
-				confirmText: '知道了'
-			})
+			this.showIceModal = true
+		},
+
+		closeIceModal() {
+			this.showIceModal = false
 		},
 
 		// 跳转更多模式
@@ -488,6 +501,7 @@ export default {
 	display: flex;
 	flex-direction: column;
 	position: relative;
+	background: linear-gradient(160deg, #1a1a2e 0%, #16213e 48%, #0f3460 100%);
 }
 
 .bg-image {
@@ -499,11 +513,26 @@ export default {
 	z-index: 0;
 }
 
+.bg-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
+	background:
+		radial-gradient(circle at 85% 8%, rgba(244, 147, 251, 0.16) 0%, transparent 45%),
+		radial-gradient(circle at 10% 80%, rgba(76, 194, 196, 0.1) 0%, transparent 45%),
+		linear-gradient(160deg, rgba(26, 26, 46, 0.82) 0%, rgba(22, 33, 62, 0.86) 48%, rgba(15, 52, 96, 0.9) 100%);
+}
+
 .header {
-	padding: 40rpx 30rpx;
+	padding: calc(36rpx + env(safe-area-inset-top)) 30rpx 36rpx;
 	text-align: center;
-	background: rgba(255,255,255,0.9);
-	backdrop-filter: blur(10px);
+	background: rgba(20, 24, 44, 0.55);
+	backdrop-filter: blur(20rpx);
+	-webkit-backdrop-filter: blur(20rpx);
+	border-bottom: 1rpx solid rgba(255, 255, 255, 0.12);
 	position: sticky;
 	top: 0;
 	z-index: 10;
@@ -513,13 +542,15 @@ export default {
 .title {
 	font-size: 44rpx;
 	font-weight: bold;
-	color: #2E7D32;
-	text-shadow: 2rpx 2rpx 4rpx rgba(0,0,0,0.1);
+	background: linear-gradient(135deg, #ffd166, #f093fb, #a66bff);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
 }
 
 .subtitle {
 	font-size: 28rpx;
-	color: #666;
+	color: rgba(255, 255, 255, 0.7);
 	margin-top: 10rpx;
 }
 
@@ -527,7 +558,7 @@ export default {
 	flex: 1;
 	position: relative;
 	z-index: 1;
-	padding: 0 40rpx 120rpx 40rpx;
+	padding: 0 40rpx calc(120rpx + env(safe-area-inset-bottom));
 }
 
 .levels-grid {
@@ -537,8 +568,10 @@ export default {
 	column-gap: 30rpx;
 	max-width: 600rpx;
 	margin: 0 auto;
-	padding: 60rpx 0;
+	padding: 60rpx 0 calc(160rpx + env(safe-area-inset-bottom));
 }
+
+/* 宽屏适配见样式末尾 */
 
 .level-item {
 	display: flex;
@@ -563,7 +596,7 @@ export default {
 }
 
 .level-item.locked .level-circle {
-	background: #ccc;
+	background: rgba(255, 255, 255, 0.12);
 }
 
 .level-item.current .level-circle {
@@ -592,8 +625,8 @@ export default {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.2);
-	border: 6rpx solid #fff;
+	box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.35);
+	border: 4rpx solid rgba(255, 255, 255, 0.35);
 }
 
 .level-icon {
@@ -603,27 +636,28 @@ export default {
 }
 
 .level-text {
-		font-size: 32rpx;
-		font-weight: bold;
-		color: #2E7D32;
-		margin-top: 10rpx;
-		text-shadow: 1rpx 1rpx 2rpx rgba(255,255,255,0.8);
-	}
+	font-size: 32rpx;
+	font-weight: bold;
+	color: #fff;
+	margin-top: 10rpx;
+	text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.6);
+}
 
-	.level-stars {
-		display: flex;
-		gap: 4rpx;
-		margin-top: 6rpx;
-	}
+.level-stars {
+	display: flex;
+	gap: 4rpx;
+	margin-top: 6rpx;
+}
 
-	.level-star {
-		font-size: 24rpx;
-		color: #ddd;
-	}
+.level-star {
+	font-size: 24rpx;
+	color: rgba(255, 255, 255, 0.3);
+}
 
-	.level-star-active {
-		color: #d40000;
-	}
+.level-star-active {
+	color: #ffd166;
+	text-shadow: 0 0 8rpx rgba(255, 209, 102, 0.6);
+}
 
 .bottom-space {
 	height: 40rpx;
@@ -636,29 +670,42 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	background: rgba(0,0,0,0.6);
+	background: rgba(10, 12, 26, 0.6);
+	backdrop-filter: blur(6rpx);
+	-webkit-backdrop-filter: blur(6rpx);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	z-index: 1000;
+	padding: 40rpx;
+	box-sizing: border-box;
 }
 
 .modal-content {
-	background: #fff;
-	border-radius: 24rpx;
-	width: 80%;
-	max-width: 600rpx;
+	background:
+		radial-gradient(circle at 90% 0%, rgba(244, 147, 251, 0.14) 0%, transparent 45%),
+		rgba(26, 30, 52, 0.96);
+	backdrop-filter: blur(24rpx);
+	-webkit-backdrop-filter: blur(24rpx);
+	border: 1rpx solid rgba(255, 255, 255, 0.16);
+	border-radius: 32rpx;
+	width: 100%;
+	max-width: 620rpx;
 	overflow: hidden;
 	animation: modalShow 0.3s ease;
+	box-sizing: border-box;
+	box-shadow: 0 30rpx 80rpx rgba(0, 0, 0, 0.55);
 }
 
 @keyframes modalShow {
-	from { transform: scale(0.8); opacity: 0; }
-	to { transform: scale(1); opacity: 1; }
+	from { transform: scale(0.85) translateY(20rpx); opacity: 0; }
+	to { transform: scale(1) translateY(0); opacity: 1; }
 }
 
 .modal-header {
-	background: linear-gradient(135deg, #4CAF50, #66BB6A);
+	background:
+		radial-gradient(circle at 80% 20%, rgba(255,255,255,0.12) 0%, transparent 45%),
+		linear-gradient(135deg, #667eea, #764ba2);
 	padding: 40rpx;
 	text-align: center;
 }
@@ -678,36 +725,36 @@ export default {
 	color: #fff;
 }
 
-.status-completed { background: #2196F3; }
-.status-current { background: #FFD700; color: #333; }
-.status-next { background: #4CAF50; }
-.status-locked { background: #999; }
+.status-completed { background: rgba(66, 165, 245, 0.85); }
+.status-current { background: linear-gradient(135deg, #ffd166, #ffa000); color: #3a2c00; }
+.status-next { background: rgba(102, 187, 106, 0.85); }
+.status-locked { background: rgba(255, 255, 255, 0.25); }
 
 .modal-body {
-	padding: 40rpx;
+	padding: 20rpx 40rpx;
 }
 
 .info-row {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	padding: 20rpx 0;
-	border-bottom: 1rpx solid #f0f0f0;
+	padding: 24rpx 0;
+	border-bottom: 1rpx solid rgba(255, 255, 255, 0.1);
 }
 
 .info-label {
 	font-size: 28rpx;
-	color: #666;
+	color: rgba(255, 255, 255, 0.6);
 }
 
 .info-value {
-	font-size: 32rpx;
+	font-size: 30rpx;
 	font-weight: bold;
-	color: #333;
+	color: rgba(255, 255, 255, 0.9);
 }
 
 .modal-footer {
-	padding: 0 40rpx 40rpx;
+	padding: 20rpx 40rpx 40rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 20rpx;
@@ -716,22 +763,26 @@ export default {
 .btn-play {
 	height: 88rpx;
 	line-height: 88rpx;
-	background: linear-gradient(135deg, #4CAF50, #66BB6A);
+	background: linear-gradient(135deg, #667eea, #a66bff);
 	color: #fff;
 	font-size: 32rpx;
 	font-weight: bold;
 	border-radius: 44rpx;
+	box-shadow: 0 10rpx 28rpx rgba(102, 126, 234, 0.4);
 }
 
 .btn-play[disabled] {
-	background: #ccc;
+	background: rgba(255, 255, 255, 0.12);
+	color: rgba(255, 255, 255, 0.4);
+	box-shadow: none;
 }
 
 .btn-close {
 	height: 80rpx;
 	line-height: 80rpx;
-	background: #f5f5f5;
-	color: #666;
+	background: rgba(255, 255, 255, 0.1);
+	border: 1rpx solid rgba(255, 255, 255, 0.2);
+	color: rgba(255, 255, 255, 0.85);
 	font-size: 28rpx;
 	border-radius: 40rpx;
 }
@@ -741,21 +792,52 @@ export default {
 	border: none;
 }
 
+/* 薄荷团子说明弹窗 */
+.ice-modal-content {
+	text-align: center;
+}
+
+.ice-modal-header {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 48rpx 40rpx 20rpx;
+}
+
+.ice-modal-icon {
+	width: 110rpx;
+	height: 110rpx;
+	border-radius: 24rpx;
+	margin-bottom: 20rpx;
+	box-shadow: 0 8rpx 24rpx rgba(78, 205, 196, 0.4);
+}
+
+.ice-modal-header .modal-title {
+	font-size: 36rpx;
+}
+
+.ice-modal-text {
+	font-size: 28rpx;
+	color: rgba(255, 255, 255, 0.72);
+	line-height: 1.8;
+}
+
 /* 更多模式按钮 */
 .more-mode-btn {
 	position: fixed;
-	bottom: 220rpx;
-	left: 30rpx;
-	width: 50px;
-	height: 50px;
+	bottom: 236rpx;
+	left: 24rpx;
+	width: 96rpx;
+	padding: 14rpx 0 12rpx;
 	background: linear-gradient(135deg, #FF9800, #FFC107);
-	border-radius: 50%;
+	border-radius: 48rpx;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	box-shadow: 0 8rpx 30rpx rgba(255, 152, 0, 0.5);
-	border: 6rpx solid #fff;
+	border: 3rpx solid rgba(255, 255, 255, 0.35);
+	box-sizing: content-box;
 	z-index: 100;
 	animation: morePulse 2s ease-in-out infinite;
 }
@@ -766,34 +848,36 @@ export default {
 }
 
 .more-icon {
-	font-size: 48rpx;
+	font-size: 40rpx;
 	color: #fff;
 	font-weight: bold;
 	line-height: 1;
 }
 
 .more-text {
-	font-size: 20rpx;
+	font-size: 18rpx;
 	color: #fff;
-	margin-top: 4rpx;
+	margin-top: 6rpx;
 	font-weight: bold;
+	line-height: 1.2;
 }
 
 /* 无尽模式按钮 */
 .endless-mode-btn {
 	position: fixed;
-	bottom: 180px;
-	left: 30rpx;
-	width: 50px;
-	height: 50px;
+	bottom: 180rpx;
+	left: 24rpx;
+	width: 96rpx;
+	padding: 14rpx 0 12rpx;
 	background: linear-gradient(135deg, #9C27B0, #E040FB);
-	border-radius: 50%;
+	border-radius: 48rpx;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	box-shadow: 0 8rpx 30rpx rgba(156, 39, 176, 0.5);
-	border: 6rpx solid #fff;
+	border: 3rpx solid rgba(255, 255, 255, 0.35);
+	box-sizing: content-box;
 	z-index: 100;
 	animation: endlessPulse 2s ease-in-out infinite;
 }
@@ -804,16 +888,17 @@ export default {
 }
 
 .endless-icon {
-	font-size: 48rpx;
+	font-size: 40rpx;
 	color: #fff;
 	font-weight: bold;
 	line-height: 1;
 }
 
 .endless-text {
-	font-size: 20rpx;
+	font-size: 18rpx;
 	color: #fff;
-	margin-top: 4rpx;
+	margin-top: 6rpx;
+	line-height: 1.2;
 }
 
 .cloud-divider {
@@ -821,97 +906,87 @@ export default {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding: 40rpx 0;
+	justify-content: center;
+	gap: 14rpx;
+	margin: 8rpx 0;
+	padding: 36rpx 24rpx;
+	border-radius: 28rpx;
+	background:
+		radial-gradient(circle at 85% 0%, rgba(78, 205, 196, 0.14) 0%, transparent 55%),
+		rgba(255, 255, 255, 0.06);
+	backdrop-filter: blur(14rpx);
+	-webkit-backdrop-filter: blur(14rpx);
+	border: 2rpx dashed rgba(255, 255, 255, 0.28);
 	transition: all 0.5s ease;
 	position: relative;
 	z-index: 20;
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
+.cloud-divider:active {
+	transform: scale(0.97);
 }
 
 .cloud-divider.cloud-hidden {
 	opacity: 0;
 	height: 0;
 	padding: 0;
+	margin: 0;
+	border-width: 0;
 	overflow: hidden;
+	pointer-events: none;
 }
 
-.cloud-shape {
+.cloud-badge {
 	position: relative;
-	width: 560rpx;
+	width: 120rpx;
 	height: 120rpx;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.cloud-main {
-	position: absolute;
-	width: 280rpx;
-	height: 80rpx;
-	background: #fff;
-	border-radius: 40rpx;
-	box-shadow: 0 8rpx 30rpx rgba(0,0,0,0.15);
-}
-
-.cloud-puff {
-	position: absolute;
-	background: #fff;
-	border-radius: 50%;
-	box-shadow: 0 4rpx 15rpx rgba(0,0,0,0.1);
-}
-
-.cloud-puff-1 {
-	width: 80rpx;
-	height: 80rpx;
-	top: -35rpx;
-	left: 90rpx;
-}
-
-.cloud-puff-2 {
-	width: 70rpx;
-	height: 70rpx;
-	top: -25rpx;
-	left: 160rpx;
-}
-
-.cloud-puff-3 {
-	width: 60rpx;
-	height: 60rpx;
-	top: -20rpx;
-	left: 220rpx;
-}
-
-.cloud-puff-4 {
-	width: 75rpx;
-	height: 75rpx;
-	top: -30rpx;
-	left: 130rpx;
-}
-
-.cloud-content {
-	position: absolute;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	z-index: 1;
 }
 
 .ice-icon {
-	width: 80rpx;
-	height: 80rpx;
-	border-radius: 16rpx;
-	margin-bottom: 10rpx;
+	width: 120rpx;
+	height: 120rpx;
+	border-radius: 50%;
+	border: 4rpx solid rgba(255, 255, 255, 0.35);
+	box-sizing: border-box;
+	box-shadow: 0 8rpx 24rpx rgba(78, 205, 196, 0.35);
+	filter: brightness(0.72) saturate(0.85);
+}
+
+.cloud-lock {
+	position: absolute;
+	right: -8rpx;
+	bottom: -8rpx;
+	width: 46rpx;
+	height: 46rpx;
+	border-radius: 50%;
+	background: linear-gradient(135deg, #ffd166, #ffa000);
+	border: 3rpx solid #1a1e34;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 24rpx;
+	line-height: 1;
+	box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.35);
 }
 
 .cloud-text {
-	font-size: 28rpx;
+	font-size: 30rpx;
 	font-weight: bold;
-	color: #333;
+	color: #fff;
+	letter-spacing: 1rpx;
 }
 
 .cloud-hint {
 	font-size: 22rpx;
-	color: #666;
-	margin-top: 4rpx;
+	color: #4ecdc4;
+	animation: hintPulse 2s ease-in-out infinite;
+}
+
+@keyframes hintPulse {
+	0%, 100% { opacity: 0.55; }
+	50% { opacity: 1; }
 }
 
 .level-item.hidden-by-cloud {
@@ -921,7 +996,7 @@ export default {
 /* 回到当前关卡按钮 */
 .scroll-to-current-btn {
 	position: fixed;
-	bottom: 60rpx;
+	bottom: 150rpx;
 	right: 30rpx;
 	display: flex;
 	flex-direction: column;
@@ -929,10 +1004,10 @@ export default {
 	justify-content: center;
 	width: 120rpx;
 	height: 120rpx;
-	background: linear-gradient(135deg, #4CAF50, #66BB6A);
+	background: linear-gradient(135deg, #667eea, #a66bff);
 	border-radius: 50%;
-	box-shadow: 0 8rpx 30rpx rgba(76, 175, 80, 0.5);
-	border: 6rpx solid #fff;
+	box-shadow: 0 8rpx 30rpx rgba(102, 126, 234, 0.5);
+	border: 4rpx solid rgba(255, 255, 255, 0.35);
 	z-index: 100;
 	opacity: 0;
 	transform: scale(0.8);
@@ -957,4 +1032,73 @@ export default {
 	color: #fff;
 	margin-top: 4rpx;
 	font-weight: bold;
-}</style>
+}
+
+/* 宽屏（PC浏览器）：直接把头部和滚动区宿主约束为 480px 居中列，
+   不依赖 scroll-view 内部内容的居中（其内部为绝对定位层，margin:auto 不可靠）。
+   此块必须放在所有基础样式之后。 */
+@media screen and (min-width: 520px) {
+	.header {
+		width: 100%;
+		max-width: 480px;
+		margin: 0 auto;
+		border-radius: 0 0 24rpx 24rpx;
+		flex-shrink: 0;
+	}
+
+	.levels-container {
+		width: 100%;
+		max-width: 480px;
+		margin: 0 auto;
+	}
+
+	.levels-grid {
+		max-width: 100%;
+	}
+
+	.more-mode-btn {
+		left: calc(50% - 312px);
+		bottom: 150px;
+		width: 60px;
+		padding: 10px 0 8px;
+	}
+
+	.endless-mode-btn {
+		left: calc(50% - 312px);
+		bottom: 70px;
+		width: 60px;
+		padding: 10px 0 8px;
+	}
+
+	.more-icon,
+	.endless-icon {
+		font-size: 24px;
+	}
+
+	.more-text,
+	.endless-text {
+		font-size: 11px;
+		margin-top: 4px;
+	}
+
+	.scroll-to-current-btn {
+		right: calc(50% - 312px);
+		bottom: 76px;
+		width: 60px;
+		height: 60px;
+	}
+
+	.scroll-btn-icon {
+		font-size: 20px;
+	}
+
+	.scroll-btn-text {
+		font-size: 11px;
+		margin-top: 2px;
+	}
+
+	.modal-content {
+		max-width: 400px;
+	}
+}
+</style>

@@ -638,11 +638,11 @@ app.get('/api/admin/users', async (req, res) => {
         const keyword = req.query.keyword || '';
         const offset = (page - 1) * pageSize;
         
-        let query = `SELECT id, username, nickname, avatar, max_level, role, status, last_login_time, create_time FROM users`;
+        let query = `SELECT id, username, nickname, avatar, max_level, role, status, last_login_time, create_time FROM users WHERE role != 2`;
         const params = [];
         
         if (keyword) {
-            query += ` WHERE username LIKE ? OR nickname LIKE ?`;
+            query += ` AND (username LIKE ? OR nickname LIKE ?)`;
             params.push(`%${keyword}%`, `%${keyword}%`);
         }
         
@@ -652,8 +652,8 @@ app.get('/api/admin/users', async (req, res) => {
         const [users] = await pool.query(query, params);
         
         const countQuery = keyword 
-            ? `SELECT COUNT(*) as total FROM users WHERE username LIKE ? OR nickname LIKE ?`
-            : `SELECT COUNT(*) as total FROM users`;
+            ? `SELECT COUNT(*) as total FROM users WHERE role != 2 AND (username LIKE ? OR nickname LIKE ?)`
+            : `SELECT COUNT(*) as total FROM users WHERE role != 2`;
         const countParams = keyword ? [`%${keyword}%`, `%${keyword}%`] : [];
         const [countResult] = await pool.query(countQuery, countParams);
         
@@ -737,7 +737,101 @@ app.delete('/api/admin/user/:id', async (req, res) => {
     }
 });
 
-// 启动服务器
+// 修改排行榜数据（超级管理员专属）
+app.put('/api/admin/rankings/:id', async (req, res) => {
+    try {
+        const userId = Number(req.params.id);
+        const { tab, maxLevel, maxLevelScore, endlessScore } = req.body;
+
+        const [users] = await pool.execute('SELECT id, role FROM users WHERE id = ?', [userId]);
+        if (users.length === 0) {
+            return res.status(404).json(response(false, '用户不存在'));
+        }
+        if (users[0].role === 2) {
+            return res.status(403).json(response(false, '超级管理员账号无法修改'));
+        }
+
+        const now = Date.now();
+        const [existing] = await pool.execute(
+            'SELECT * FROM user_level_progress WHERE user_id = ?',
+            [userId]
+        );
+
+        if (tab === 'endless') {
+            const score = Math.max(0, Number(endlessScore) || 0);
+            if (existing.length === 0) {
+                await pool.execute(
+                    'INSERT INTO user_level_progress (user_id, max_completed_level, endless_score, updated_at) VALUES (?, ?, ?, ?)',
+                    [userId, -1, score, now]
+                );
+            } else {
+                await pool.execute(
+                    'UPDATE user_level_progress SET endless_score = ?, updated_at = ? WHERE user_id = ?',
+                    [score, now, userId]
+                );
+            }
+            return res.json(response(true, '排行榜已更新'));
+        }
+
+        // 默认处理闯关榜
+        const completedLevel = Math.max(-1, Number(maxLevel) || -1);
+        const levelScore = Math.max(0, Number(maxLevelScore) || 0);
+
+        if (existing.length === 0) {
+            await pool.execute(
+                'INSERT INTO user_level_progress (user_id, max_unlocked_level, max_completed_level, max_level_score, total_score, endless_score, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [userId, completedLevel > 0 ? completedLevel + 1 : 1, completedLevel, levelScore, levelScore, 0, now]
+            );
+        } else {
+            await pool.execute(
+                'UPDATE user_level_progress SET max_completed_level = ?, max_level_score = ?, total_score = ?, updated_at = ? WHERE user_id = ?',
+                [completedLevel, levelScore, levelScore, now, userId]
+            );
+        }
+
+        // 同步 users.max_level（0 表示未通关）
+        await pool.execute(
+            'UPDATE users SET max_level = ?, update_time = ? WHERE id = ?',
+            [completedLevel > 0 ? completedLevel : 0, now, userId]
+        );
+
+        return res.json(response(true, '排行榜已更新'));
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json(response(false, '服务器内部错误: ' + error.message));
+    }
+});
+
+// 删除上榜记录（超级管理员专属）
+app.delete('/api/admin/rankings/:id', async (req, res) => {
+    try {
+        const userId = Number(req.params.id);
+
+        const [users] = await pool.execute('SELECT id, role FROM users WHERE id = ?', [userId]);
+        if (users.length === 0) {
+            return res.status(404).json(response(false, '用户不存在'));
+        }
+        if (users[0].role === 2) {
+            return res.status(403).json(response(false, '超级管理员账号无法删除'));
+        }
+
+        const now = Date.now();
+        // 清空闯关记录与进度（max_completed_level 置 -1 使其从排行榜移除）
+        await pool.execute('DELETE FROM user_game_records WHERE user_id = ?', [userId]);
+        await pool.execute('DELETE FROM user_level_progress WHERE user_id = ?', [userId]);
+        await pool.execute(
+            'UPDATE users SET max_level = 0, update_time = ? WHERE id = ?',
+            [now, userId]
+        );
+
+        return res.json(response(true, '已从排行榜移除'));
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json(response(false, '服务器内部错误: ' + error.message));
+    }
+});
+
+// 开始启动服务器
 async function startServer() {
     const dbConnected = await testConnection();
     if (!dbConnected) {

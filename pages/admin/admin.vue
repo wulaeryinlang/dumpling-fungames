@@ -2,9 +2,10 @@
 	<view class="admin-container" v-if="isAdmin">
 		<view class="header">
 			<view class="title">用户管理</view>
-			<view class="subtitle">超级管理员专属 · 共 {{ total }} 人</view>
+			<view class="subtitle">{{ isSuperAdmin ? '超级管理员专属' : '管理员（只读）' }} · 共 {{ total }} 人</view>
 		</view>
 
+		<view class="page-inner">
 		<view class="toolbar">
 			<view class="search-bar">
 				<input 
@@ -15,7 +16,7 @@
 				/>
 				<button class="search-btn" @tap="fetchUsers">搜索</button>
 			</view>
-			<button class="add-btn" @tap="openAddModal">+ 新增用户</button>
+			<button class="add-btn" v-if="isSuperAdmin" @tap="openAddModal">+ 新增用户</button>
 		</view>
 
 		<scroll-view scroll-y class="users-list">
@@ -51,7 +52,7 @@
 					<text class="status-text">{{ user.status === 1 ? '正常' : '已禁用' }}</text>
 				</view>
 
-				<view class="user-actions" v-if="user.role !== 2">
+				<view class="user-actions" v-if="isSuperAdmin">
 					<button 
 						class="action-btn" 
 						:class="user.status === 1 ? 'btn-disable' : 'btn-enable'"
@@ -67,7 +68,7 @@
 					</button>
 				</view>
 				<view class="super-admin-badge" v-else>
-					<text>🔒 不可修改</text>
+					<text>🔒 只读</text>
 				</view>
 			</view>
 
@@ -88,18 +89,21 @@
 				@tap="prevPage"
 			>上一页</button>
 			<text class="page-info">{{ currentPage }} / {{ totalPages }}</text>
-			<button 
-				class="page-btn" 
+			<button
+				class="page-btn"
 				:disabled="currentPage >= totalPages"
 				@tap="nextPage"
 			>下一页</button>
 		</view>
+		</view>
 	</view>
+
+	<tab-bar></tab-bar>
 
 	<view class="denied-container" v-else>
 		<view class="denied-icon">🚫</view>
 		<view class="denied-title">无权限访问</view>
-		<view class="denied-desc">该页面仅超级管理员可见</view>
+		<view class="denied-desc">该页面仅管理员可见</view>
 		<button class="denied-btn" @tap="goHome">返回首页</button>
 	</view>
 
@@ -223,40 +227,47 @@
 
 	export default {
 		data() {
-			return {
-				users: [],
-				loading: false,
-				keyword: '',
-				currentPage: 1,
-				pageSize: 20,
-				total: 0,
-				isAdmin: false,
-				showModal: false,
-				modalMode: 'add',
-				form: defaultForm(),
-				submitting: false
-			}
-		},
-		computed: {
-			totalPages() {
-				return Math.ceil(this.total / this.pageSize)
-			}
-		},
-		onShow() {
-			this.checkAdmin()
-			if (this.isAdmin) {
-				this.fetchUsers()
-			}
-		},
-		methods: {
-			checkAdmin() {
-				const user = db.getCurrentUser()
-				this.isAdmin = !!user && user.role === 2
+				return {
+					users: [],
+					loading: false,
+					keyword: '',
+					currentPage: 1,
+					pageSize: 20,
+					total: 0,
+					role: 0,
+					isAdmin: false,
+					showModal: false,
+					modalMode: 'add',
+					form: defaultForm(),
+					submitting: false
+				}
 			},
+			computed: {
+				totalPages() {
+					return Math.ceil(this.total / this.pageSize)
+				},
+				// 是否有用户管理访问权限（管理员 role=1 或超级管理员 role=2）
+				isSuperAdmin() {
+					return this.role === 2
+				}
+			},
+			onShow() {
+				this.checkAdmin()
+				if (this.isAdmin) {
+					this.fetchUsers()
+				}
+			},
+			methods: {
+				checkAdmin() {
+					const user = db.getCurrentUser()
+					this.role = user ? user.role : 0
+					// 管理员与超级管理员均可查看
+					this.isAdmin = !!user && (user.role === 1 || user.role === 2)
+				},
 
 			goHome() {
-				uni.switchTab({
-					url: '/pages/game/game'
+				uni.reLaunch({
+					url: this.role === 2 ? '/pages/rank/rank' : '/pages/game/game'
 				})
 			},
 
@@ -501,14 +512,20 @@
 <style scoped>
 	.admin-container {
 		min-height: 100vh;
-		background: #f5f5f5;
-		padding-bottom: 100rpx;
+		background:
+			radial-gradient(circle at 85% 8%, rgba(244, 147, 251, 0.14) 0%, transparent 45%),
+			radial-gradient(circle at 10% 85%, rgba(76, 194, 196, 0.1) 0%, transparent 45%),
+			linear-gradient(160deg, #1a1a2e 0%, #16213e 48%, #0f3460 100%);
+		padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
 	}
 
 	.header {
-		background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-		padding: 60rpx 40rpx 40rpx;
+		padding: calc(40rpx + env(safe-area-inset-top)) 40rpx 40rpx;
 		text-align: center;
+		background:
+			radial-gradient(circle at 80% 20%, rgba(255,255,255,0.12) 0%, transparent 40%),
+			linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+		border-bottom: 1rpx solid rgba(255, 255, 255, 0.12);
 	}
 
 	.title {
@@ -523,9 +540,33 @@
 		margin-top: 8rpx;
 	}
 
+	/* 居中限宽内容列：宽屏下保持手机比例 */
+	.page-inner {
+		width: 100%;
+		max-width: 860rpx;
+		margin: 0 auto;
+		padding: 24rpx 24rpx 0;
+		box-sizing: border-box;
+	}
+
+	@media screen and (min-width: 520px) {
+		.page-inner {
+			max-width: 480px;
+		}
+		.modal-container {
+			max-width: 420px;
+		}
+	}
+
 	.toolbar {
-		background: #fff;
-		padding: 20rpx;
+		background: rgba(255, 255, 255, 0.06);
+		backdrop-filter: blur(16rpx);
+		-webkit-backdrop-filter: blur(16rpx);
+		border: 1rpx solid rgba(255, 255, 255, 0.1);
+		border-radius: 24rpx;
+		padding: 24rpx;
+		margin-bottom: 24rpx;
+		box-sizing: border-box;
 	}
 
 	.search-bar {
@@ -537,20 +578,23 @@
 	.search-input {
 		flex: 1;
 		height: 80rpx;
-		background: #f0f0f0;
+		background: rgba(255, 255, 255, 0.1);
+		border: 1rpx solid rgba(255, 255, 255, 0.14);
 		border-radius: 40rpx;
 		padding: 0 30rpx;
 		font-size: 28rpx;
+		color: #fff;
 	}
 
 	.search-btn {
 		height: 80rpx;
 		padding: 0 40rpx;
-		background: #667eea;
+		background: linear-gradient(135deg, #667eea, #a66bff);
 		color: #fff;
 		font-size: 28rpx;
 		border-radius: 40rpx;
 		line-height: 80rpx;
+		box-shadow: 0 8rpx 24rpx rgba(102, 126, 234, 0.35);
 	}
 
 	.search-btn::after {
@@ -560,10 +604,12 @@
 	.add-btn {
 		height: 80rpx;
 		line-height: 80rpx;
-		background: linear-gradient(90deg, #4CAF50, #45a049);
-		color: #fff;
+		background: linear-gradient(135deg, #ffd166, #ffa000);
+		color: #333;
 		font-size: 28rpx;
+		font-weight: bold;
 		border-radius: 40rpx;
+		box-shadow: 0 8rpx 24rpx rgba(255, 193, 7, 0.3);
 	}
 
 	.add-btn::after {
@@ -571,23 +617,26 @@
 	}
 
 	.users-list {
-		padding: 20rpx;
-		max-height: calc(100vh - 360rpx);
+		padding: 0;
+		max-height: calc(100vh - 480rpx);
 	}
 
 	.user-card {
-		background: #fff;
-		border-radius: 20rpx;
+		background: rgba(255, 255, 255, 0.08);
+		backdrop-filter: blur(16rpx);
+		-webkit-backdrop-filter: blur(16rpx);
+		border: 1rpx solid rgba(255, 255, 255, 0.14);
+		border-radius: 24rpx;
 		padding: 30rpx;
-		margin-bottom: 20rpx;
+		margin-bottom: 22rpx;
 		display: flex;
 		flex-direction: column;
 		gap: 20rpx;
-		box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+		box-shadow: 0 10rpx 36rpx rgba(0, 0, 0, 0.25);
 	}
 
 	.user-card.super-admin {
-		border: 3rpx solid #9C27B0;
+		border: 3rpx solid #ab47bc;
 	}
 
 	.user-info {
@@ -599,9 +648,9 @@
 		width: 100rpx;
 		height: 100rpx;
 		border-radius: 50%;
-		background: #f0f0f0;
-		border: 4rpx solid #fff;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
+		background: rgba(238, 238, 238, 0.3);
+		border: 4rpx solid rgba(255, 255, 255, 0.4);
+		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.2);
 	}
 
 	.user-detail {
@@ -619,18 +668,18 @@
 	.nickname {
 		font-size: 32rpx;
 		font-weight: bold;
-		color: #333;
+		color: #fff;
 	}
 
 	.username {
 		font-size: 26rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.55);
 		margin-top: 4rpx;
 	}
 
 	.level {
 		font-size: 24rpx;
-		color: #667eea;
+		color: #f093fb;
 		margin-top: 8rpx;
 	}
 
@@ -641,18 +690,18 @@
 	}
 
 	.role-super {
-		background: #E1BEE7;
-		color: #7B1FA2;
+		background: rgba(171, 71, 188, 0.3);
+		color: #f3b6ff;
 	}
 
 	.role-admin {
-		background: #BBDEFB;
-		color: #1565C0;
+		background: rgba(66, 165, 245, 0.3);
+		color: #9dd6ff;
 	}
 
 	.role-user {
-		background: #E8F5E9;
-		color: #2E7D32;
+		background: rgba(102, 187, 106, 0.25);
+		color: #c8f0ca;
 	}
 
 	.user-status {
@@ -660,7 +709,7 @@
 		align-items: center;
 		gap: 10rpx;
 		padding-top: 10rpx;
-		border-top: 1rpx solid #f0f0f0;
+		border-top: 1rpx solid rgba(255, 255, 255, 0.1);
 	}
 
 	.status-dot {
@@ -670,16 +719,18 @@
 	}
 
 	.status-dot.active {
-		background: #4CAF50;
+		background: #66bb6a;
+		box-shadow: 0 0 10rpx rgba(102, 187, 106, 0.7);
 	}
 
 	.status-dot.disabled {
-		background: #FF6B6B;
+		background: #ff6b6b;
+		box-shadow: 0 0 10rpx rgba(255, 107, 107, 0.7);
 	}
 
 	.status-text {
 		font-size: 26rpx;
-		color: #666;
+		color: rgba(255, 255, 255, 0.8);
 	}
 
 	.user-actions {
@@ -697,23 +748,23 @@
 	}
 
 	.btn-disable {
-		background: #fff;
-		color: #FF6B6B;
-		border: 2rpx solid #FF6B6B;
+		background: rgba(255, 255, 255, 0.08);
+		color: #ff8a8a;
+		border: 2rpx solid rgba(255, 107, 107, 0.5);
 	}
 
 	.btn-enable {
-		background: #4CAF50;
+		background: linear-gradient(135deg, #66bb6a, #4caf50);
 		color: #fff;
 	}
 
 	.btn-edit {
-		background: #2196F3;
+		background: linear-gradient(135deg, #42a5f5, #2196f3);
 		color: #fff;
 	}
 
 	.btn-delete {
-		background: #FF6B6B;
+		background: linear-gradient(135deg, #ff7a7a, #ef5350);
 		color: #fff;
 	}
 
@@ -725,12 +776,13 @@
 		padding-top: 10rpx;
 		text-align: right;
 		font-size: 24rpx;
-		color: #9C27B0;
+		color: #f3b6ff;
 	}
 
 	.loading-row, .empty-row {
 		text-align: center;
 		padding: 60rpx;
+		color: rgba(255, 255, 255, 0.6);
 	}
 
 	.empty-icon {
@@ -741,7 +793,7 @@
 
 	.empty-text {
 		font-size: 28rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.7);
 	}
 
 	.pagination {
@@ -749,21 +801,27 @@
 		justify-content: center;
 		align-items: center;
 		gap: 30rpx;
-		padding: 30rpx;
-		background: #fff;
+		margin-top: 24rpx;
+		padding: 24rpx;
+		background: rgba(255, 255, 255, 0.06);
+		backdrop-filter: blur(16rpx);
+		-webkit-backdrop-filter: blur(16rpx);
+		border: 1rpx solid rgba(255, 255, 255, 0.1);
+		border-radius: 24rpx;
+		box-sizing: border-box;
 	}
 
 	.page-btn {
 		padding: 16rpx 32rpx;
-		background: #f0f0f0;
-		color: #666;
+		background: rgba(255, 255, 255, 0.12);
+		color: #fff;
 		font-size: 28rpx;
 		border-radius: 30rpx;
 	}
 
 	.page-btn[disabled] {
-		background: #e0e0e0;
-		color: #ccc;
+		background: rgba(255, 255, 255, 0.06);
+		color: rgba(255, 255, 255, 0.3);
 	}
 
 	.page-btn::after {
@@ -772,12 +830,14 @@
 
 	.page-info {
 		font-size: 28rpx;
-		color: #666;
+		color: rgba(255, 255, 255, 0.8);
 	}
 
 	.denied-container {
 		min-height: 100vh;
-		background: #f5f5f5;
+		background:
+			radial-gradient(circle at 80% 15%, rgba(244, 147, 251, 0.18) 0%, transparent 45%),
+			linear-gradient(160deg, #1a1a2e 0%, #16213e 48%, #0f3460 100%);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -793,108 +853,140 @@
 	.denied-title {
 		font-size: 40rpx;
 		font-weight: bold;
-		color: #333;
+		color: #fff;
 		margin-bottom: 20rpx;
 	}
 
 	.denied-desc {
 		font-size: 28rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.6);
 		margin-bottom: 50rpx;
 	}
 
 	.denied-btn {
 		padding: 20rpx 60rpx;
-		background: #667eea;
+		background: linear-gradient(135deg, #667eea, #a66bff);
 		color: #fff;
 		font-size: 30rpx;
 		border-radius: 40rpx;
+		box-shadow: 0 12rpx 30rpx rgba(102, 126, 234, 0.35);
 	}
 
 	.denied-btn::after {
 		border: none;
 	}
 
-	/* 弹窗样式 */
+	/* 弹窗样式 — 与全局玻璃拟态暗色主题保持一致 */
 	.modal-mask {
 		position: fixed;
 		top: 0;
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: rgba(0, 0, 0, 0.55);
+		backdrop-filter: blur(4rpx);
+		-webkit-backdrop-filter: blur(4rpx);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		z-index: 999;
+		padding: 40rpx;
 	}
 
 	.modal-container {
-		width: 90%;
+		width: 100%;
 		max-width: 700rpx;
-		max-height: 85vh;
-		background: #fff;
-		border-radius: 20rpx;
+		max-height: 86vh;
+		background:
+			radial-gradient(circle at 90% 0%, rgba(244, 147, 251, 0.12) 0%, transparent 45%),
+			rgb(26, 30, 52);
+		border: 1rpx solid rgba(255, 255, 255, 0.16);
+		border-radius: 32rpx;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
+		box-shadow: 0 30rpx 80rpx rgba(0, 0, 0, 0.5);
+		animation: modalUp 0.3s ease-out;
+		box-sizing: border-box;
+	}
+
+	@keyframes modalUp {
+		from {
+			opacity: 0;
+			transform: translateY(40rpx) scale(0.96);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
 	}
 
 	.modal-header {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding: 30rpx;
-		border-bottom: 1rpx solid #f0f0f0;
+		padding: 32rpx 36rpx;
+		border-bottom: 1rpx solid rgba(255, 255, 255, 0.12);
 	}
 
 	.modal-title {
-		font-size: 32rpx;
+		font-size: 34rpx;
 		font-weight: bold;
-		color: #333;
+		background: linear-gradient(135deg, #a8b4ff, #f093fb);
+		-webkit-background-clip: text;
+		background-clip: text;
+		-webkit-text-fill-color: transparent;
 	}
 
 	.modal-close {
-		font-size: 36rpx;
-		color: #999;
+		font-size: 40rpx;
+		color: rgba(255, 255, 255, 0.6);
 		padding: 0 10rpx;
 	}
 
 	.modal-body {
-		padding: 20rpx 30rpx;
-		max-height: 60vh;
+		padding: 28rpx 36rpx 12rpx;
+		max-height: 58vh;
 	}
 
 	.form-item {
-		margin-bottom: 24rpx;
+		margin-bottom: 26rpx;
 	}
 
 	.form-label {
 		display: block;
-		font-size: 28rpx;
-		color: #333;
-		margin-bottom: 12rpx;
+		font-size: 27rpx;
+		color: rgba(255, 255, 255, 0.85);
+		margin-bottom: 14rpx;
 	}
 
 	.form-input {
 		width: 100%;
-		height: 80rpx;
-		background: #f5f5f5;
-		border-radius: 10rpx;
-		padding: 0 20rpx;
+		height: 84rpx;
+		background: rgba(255, 255, 255, 0.08);
+		border: 1rpx solid rgba(255, 255, 255, 0.16);
+		border-radius: 22rpx;
+		padding: 0 26rpx;
 		font-size: 28rpx;
+		color: #fff;
 		box-sizing: border-box;
+		transition: all 0.25s ease;
+	}
+
+	.form-input:focus {
+		border-color: #a66bff;
+		background: rgba(255, 255, 255, 0.12);
 	}
 
 	.form-input[disabled] {
-		background: #e8e8e8;
-		color: #999;
+		background: rgba(255, 255, 255, 0.06);
+		color: rgba(255, 255, 255, 0.4);
 	}
 
 	.form-tip {
-		font-size: 24rpx;
-		color: #999;
-		margin-top: 8rpx;
+		font-size: 23rpx;
+		color: rgba(255, 255, 255, 0.5);
+		margin-top: 10rpx;
 	}
 
 	.radio-group {
@@ -908,30 +1000,31 @@
 		align-items: center;
 		justify-content: center;
 		gap: 12rpx;
-		height: 80rpx;
-		background: #f5f5f5;
-		border-radius: 10rpx;
+		height: 84rpx;
+		background: rgba(255, 255, 255, 0.08);
+		border: 1rpx solid rgba(255, 255, 255, 0.16);
+		border-radius: 22rpx;
 		font-size: 28rpx;
-		color: #666;
-		border: 2rpx solid transparent;
+		color: rgba(255, 255, 255, 0.7);
+		transition: all 0.25s ease;
 	}
 
 	.radio-item.active {
-		background: #E8EAF6;
-		color: #667eea;
+		background: rgba(102, 126, 234, 0.18);
+		color: #aab6ff;
 		border-color: #667eea;
 	}
 
 	.radio-dot {
-		width: 28rpx;
-		height: 28rpx;
+		width: 30rpx;
+		height: 30rpx;
 		border-radius: 50%;
-		border: 2rpx solid #ccc;
+		border: 2rpx solid rgba(255, 255, 255, 0.5);
 		position: relative;
 	}
 
 	.radio-dot.checked {
-		border-color: #667eea;
+		border-color: #a66bff;
 	}
 
 	.radio-dot.checked::after {
@@ -940,39 +1033,43 @@
 		top: 50%;
 		left: 50%;
 		transform: translate(-50%, -50%);
-		width: 16rpx;
-		height: 16rpx;
+		width: 18rpx;
+		height: 18rpx;
 		border-radius: 50%;
-		background: #667eea;
+		background: linear-gradient(135deg, #667eea, #a66bff);
 	}
 
 	.modal-footer {
 		display: flex;
 		gap: 20rpx;
-		padding: 20rpx 30rpx 30rpx;
-		border-top: 1rpx solid #f0f0f0;
+		padding: 24rpx 36rpx 36rpx;
+		border-top: 1rpx solid rgba(255, 255, 255, 0.1);
 	}
 
 	.modal-btn {
 		flex: 1;
-		height: 80rpx;
-		line-height: 80rpx;
-		border-radius: 40rpx;
-		font-size: 28rpx;
+		height: 88rpx;
+		line-height: 88rpx;
+		border-radius: 44rpx;
+		font-size: 30rpx;
+		font-weight: 600;
 	}
 
 	.btn-cancel {
-		background: #f5f5f5;
-		color: #666;
+		background: rgba(255, 255, 255, 0.1);
+		border: 1rpx solid rgba(255, 255, 255, 0.2);
+		color: rgba(255, 255, 255, 0.85);
 	}
 
 	.btn-confirm {
-		background: #667eea;
+		background: linear-gradient(135deg, #667eea, #a66bff);
 		color: #fff;
+		box-shadow: 0 10rpx 28rpx rgba(102, 126, 234, 0.4);
 	}
 
 	.btn-confirm[disabled] {
-		background: #aaa;
+		background: linear-gradient(135deg, #3a4073, #5a4a8a);
+		box-shadow: none;
 	}
 
 	.modal-btn::after {

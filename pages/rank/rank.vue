@@ -50,6 +50,7 @@
 				<view class="th user-col">玩家</view>
 				<view class="th level-col">{{ currentTab === 'normal' ? '通关数' : '分数' }}</view>
 				<view class="th score-col">{{ currentTab === 'normal' ? '最高关分数' : '' }}</view>
+				<view class="th op-col" v-if="isSuperAdmin">操作</view>
 			</view>
 
 			<!-- 数据行 -->
@@ -85,6 +86,10 @@
 						<text class="score-num">{{ item.maxLevelScore || 0 }}</text>
 						<text class="score-text">分</text>
 					</view>
+					<view class="td op-col" v-if="isSuperAdmin">
+						<text class="op-btn op-edit" @tap.stop="openEditModal(item)">✏️</text>
+						<text class="op-btn op-del" @tap.stop="confirmDelete(item)">🗑️</text>
+					</view>
 				</view>
 
 				<!-- 加载状态 -->
@@ -113,6 +118,37 @@
 			</view>
 		</view>
 		</view>
+		<tab-bar></tab-bar>
+	</view>
+
+	<!-- 排行榜编辑弹窗（超级管理员专属） -->
+	<view class="modal-mask" v-if="showEditModal" @tap="closeEditModal">
+		<view class="modal-container" @tap.stop>
+			<view class="modal-header">
+				<text class="modal-title">编辑排行 · {{ editingItem.nickname || editingItem.username }}</text>
+				<text class="modal-close" @tap="closeEditModal">✕</text>
+			</view>
+			<view class="modal-body">
+				<template v-if="currentTab === 'normal'">
+					<view class="form-item">
+						<text class="form-label">通关数</text>
+						<input class="form-input" type="number" v-model="editMaxLevel" @tap.stop />
+					</view>
+					<view class="form-item">
+						<text class="form-label">最高关分数</text>
+						<input class="form-input" type="number" v-model="editMaxLevelScore" @tap.stop />
+					</view>
+				</template>
+				<view class="form-item" v-else>
+					<text class="form-label">无尽分数</text>
+					<input class="form-input" type="number" v-model="editEndlessScore" @tap.stop />
+				</view>
+			</view>
+			<view class="modal-footer">
+				<button class="modal-btn btn-cancel" @tap="closeEditModal">取消</button>
+				<button class="modal-btn btn-confirm" @tap="saveRanking" :disabled="saving">{{ saving ? '保存中...' : '保存' }}</button>
+			</view>
+		</view>
 	</view>
 </template>
 
@@ -121,17 +157,25 @@
 
 	export default {
 		data() {
-			return {
-				rankings: [],
-				loading: false,
-				currentUser: null,
-				myRank: null,
-				currentTab: 'normal'
-			}
-		},
-		onShow() {
-			this.currentUser = db.getCurrentUser()
-			this.fetchRankings()
+				return {
+					rankings: [],
+					isSuperAdmin: false,
+					loading: false,
+					currentUser: null,
+					myRank: null,
+					currentTab: 'normal',
+					showEditModal: false,
+					editingItem: null,
+					editMaxLevel: 0,
+					editMaxLevelScore: 0,
+					editEndlessScore: 0,
+					saving: false
+				}
+			},
+			onShow() {
+				this.currentUser = db.getCurrentUser()
+				this.isSuperAdmin = !!(this.currentUser && this.currentUser.role === 2)
+				this.fetchRankings()
 			// 进入排行榜时播放背景音乐
 			if (uni.$bgm) {
 				uni.$bgm.play()
@@ -225,13 +269,90 @@
 			},
 
 			// 获取排名样式类
-			getRankClass(index) {
-				if (index === 0) return 'rank-1'
-				if (index === 1) return 'rank-2'
-				if (index === 2) return 'rank-3'
-				return ''
-			},
+				getRankClass(index) {
+					if (index === 0) return 'rank-1'
+					if (index === 1) return 'rank-2'
+					if (index === 2) return 'rank-3'
+					return ''
+				},
 
+				// 打开编辑弹窗（超级管理员）
+				openEditModal(item) {
+					if (!this.isSuperAdmin) return
+					this.editingItem = item
+					this.editMaxLevel = item.maxLevel > 0 ? item.maxLevel : 0
+					this.editMaxLevelScore = item.maxLevelScore || 0
+					this.editEndlessScore = item.endlessScore || 0
+					this.showEditModal = true
+				},
+
+				closeEditModal() {
+					this.showEditModal = false
+					this.editingItem = null
+				},
+
+				// 保存排行榜修改
+				async saveRanking() {
+					if (!this.editingItem || this.saving) return
+					this.saving = true
+					try {
+						const data = { tab: this.currentTab }
+						if (this.currentTab === 'normal') {
+							data.maxLevel = Number(this.editMaxLevel) || 0
+							data.maxLevelScore = Number(this.editMaxLevelScore) || 0
+						} else {
+							data.endlessScore = Number(this.editEndlessScore) || 0
+						}
+						const res = await uni.request({
+							url: `${API_BASE_URL}/admin/rankings/${this.editingItem.id}`,
+							method: 'PUT',
+							header: { 'Content-Type': 'application/json' },
+							data
+						})
+						if (res.data.success) {
+							uni.showToast({ title: '已更新', icon: 'success' })
+							this.closeEditModal()
+							this.fetchRankings()
+						} else {
+							uni.showToast({ title: res.data.message || '更新失败', icon: 'none' })
+						}
+					} catch (error) {
+						uni.showToast({ title: '网络错误', icon: 'none' })
+					} finally {
+						this.saving = false
+					}
+				},
+
+				// 确认删除上榜记录
+				confirmDelete(item) {
+					if (!this.isSuperAdmin) return
+					const name = item.nickname || item.username
+					uni.showModal({
+						title: '确认移除',
+						content: `确定把「${name}」从排行榜移除吗？此操作不可恢复！`,
+						confirmColor: '#FF6B6B',
+						success: (res) => {
+							if (res.confirm) this.doDeleteRanking(item)
+						}
+					})
+				},
+
+				async doDeleteRanking(item) {
+					try {
+						const res = await uni.request({
+							url: `${API_BASE_URL}/admin/rankings/${item.id}`,
+							method: 'DELETE'
+						})
+						if (res.data.success) {
+							uni.showToast({ title: '已移除', icon: 'success' })
+							this.fetchRankings()
+						} else {
+							uni.showToast({ title: res.data.message || '移除失败', icon: 'none' })
+						}
+					} catch (error) {
+						uni.showToast({ title: '网络错误', icon: 'none' })
+					}
+				}
 		}
 	}
 </script>
@@ -240,7 +361,7 @@
 @import "@/utils/global.scss";
 	.container {
 		min-height: 100vh;
-		padding: 20rpx 20rpx 120rpx 20rpx;
+		padding: calc(20rpx + env(safe-area-inset-top)) 20rpx calc(120rpx + env(safe-area-inset-bottom));
 		position: relative;
 	}
 
@@ -257,6 +378,17 @@
 	.content-wrapper {
 		position: relative;
 		z-index: 1;
+		width: 100%;
+		max-width: 860rpx;
+		margin: 0 auto;
+		padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+		box-sizing: border-box;
+	}
+
+	@media screen and (min-width: 520px) {
+		.content-wrapper {
+			max-width: 480px;
+		}
 	}
 
 	.header {
@@ -305,10 +437,13 @@
 
 	/* 排行榜表格 */
 	.ranking-table {
-		background: rgba(255, 255, 255, 0.5);
-		border-radius: 24rpx;
+		background: rgba(255, 255, 255, 0.08);
+		backdrop-filter: blur(20rpx);
+		-webkit-backdrop-filter: blur(20rpx);
+		border: 1rpx solid rgba(255, 255, 255, 0.14);
+		border-radius: 28rpx;
 		overflow: hidden;
-		box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.2);
+		box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.25);
 		margin-top: 20rpx;
 	}
 
@@ -332,7 +467,7 @@
 	.table-row {
 		display: flex;
 		padding: 24rpx 20rpx;
-		border-bottom: 1rpx solid #f0f0f0;
+		border-bottom: 1rpx solid rgba(255, 255, 255, 0.08);
 		align-items: center;
 		transition: background 0.2s;
 	}
@@ -342,11 +477,12 @@
 	}
 
 	.table-row.highlight {
-		background: linear-gradient(90deg, #fff9e6, #fff);
+		background: linear-gradient(90deg, rgba(255, 209, 102, 0.18), rgba(255, 209, 102, 0.06));
+		border-left: 6rpx solid #ffd166;
 	}
 
 	.table-row.top3 {
-		background: linear-gradient(90deg, rgba(255, 215, 0, 0.1), rgba(255, 215, 0, 0.05));
+		background: linear-gradient(90deg, rgba(255, 215, 0, 0.12), rgba(255, 215, 0, 0.04));
 	}
 
 	.td {
@@ -374,6 +510,26 @@
 	.score-col {
 		width: 150rpx;
 		flex-direction: column;
+	}
+
+	/* 操作列（超级管理员） */
+	.op-col {
+		width: 110rpx;
+		gap: 8rpx;
+	}
+
+	.op-btn {
+		font-size: 34rpx;
+		padding: 6rpx;
+		line-height: 1;
+	}
+
+	.op-edit {
+		filter: drop-shadow(0 0 6rpx rgba(102, 126, 234, 0.6));
+	}
+
+	.op-del {
+		filter: drop-shadow(0 0 6rpx rgba(255, 107, 107, 0.6));
 	}
 
 	/* 排名徽章 */
@@ -423,7 +579,7 @@
 
 	.nickname {
 		font-size: 30rpx;
-		color: #333;
+		color: #fff;
 		font-weight: 600;
 		max-width: 200rpx;
 		overflow: hidden;
@@ -433,7 +589,7 @@
 
 	.username {
 		font-size: 24rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.55);
 		margin-top: 4rpx;
 	}
 
@@ -441,12 +597,12 @@
 	.level-num {
 		font-size: 40rpx;
 		font-weight: bold;
-		color: #667eea;
+		color: #f093fb;
 	}
 
 	.level-text {
 		font-size: 24rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.55);
 		margin-top: 4rpx;
 	}
 
@@ -454,12 +610,12 @@
 	.score-num {
 		font-size: 36rpx;
 		font-weight: bold;
-		color: #FF6B6B;
+		color: #ffd166;
 	}
 
 	.score-text {
 		font-size: 24rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.55);
 		margin-top: 4rpx;
 	}
 
@@ -467,7 +623,7 @@
 	.loading-row {
 		text-align: center;
 		padding: 40rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.6);
 		font-size: 28rpx;
 	}
 
@@ -486,30 +642,34 @@
 
 	.empty-text {
 		font-size: 32rpx;
-		color: #666;
+		color: #fff;
 		margin-bottom: 10rpx;
 	}
 
 	.empty-tip {
 		font-size: 26rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.55);
 	}
 
 	/* 我的排名 */
 	.my-rank {
 		margin-top: 30rpx;
-		background: rgba(255, 255, 255, 0.5);
-		border-radius: 24rpx;
-		padding: 30rpx;
+		background:
+			linear-gradient(90deg, rgba(102, 126, 234, 0.25), rgba(166, 107, 255, 0.12));
+		backdrop-filter: blur(20rpx);
+		-webkit-backdrop-filter: blur(20rpx);
+		border: 1rpx solid rgba(255, 255, 255, 0.16);
+		border-radius: 28rpx;
+		padding: 30rpx 34rpx;
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.2);
+		box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.3);
 	}
 
 	.my-rank-label {
 		font-size: 28rpx;
-		color: #666;
+		color: rgba(255, 255, 255, 0.75);
 	}
 
 	.my-rank-info {
@@ -521,7 +681,10 @@
 	.my-rank-num {
 		font-size: 36rpx;
 		font-weight: bold;
-		color: #667eea;
+		background: linear-gradient(135deg, #ffd166, #f093fb);
+		-webkit-background-clip: text;
+		background-clip: text;
+		-webkit-text-fill-color: transparent;
 	}
 
 	.my-stats {
@@ -532,13 +695,151 @@
 
 	.my-level {
 		font-size: 24rpx;
-		color: #999;
+		color: rgba(255, 255, 255, 0.6);
 		margin-top: 6rpx;
 	}
 
 	.my-score {
 		font-size: 24rpx;
-		color: #FF6B6B;
+		color: #ffd166;
 		margin-top: 4rpx;
+	}
+
+	/* 排行榜编辑弹窗 — 与全局玻璃拟态暗色主题一致 */
+	.modal-mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(0, 0, 0, 0.55);
+		backdrop-filter: blur(4rpx);
+		-webkit-backdrop-filter: blur(4rpx);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 999;
+		padding: 40rpx;
+		box-sizing: border-box;
+	}
+
+	.modal-container {
+		width: 100%;
+		max-width: 620rpx;
+		background:
+			radial-gradient(circle at 90% 0%, rgba(244, 147, 251, 0.12) 0%, transparent 45%),
+			rgb(26, 30, 52);
+		border: 1rpx solid rgba(255, 255, 255, 0.16);
+		border-radius: 32rpx;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		box-shadow: 0 30rpx 80rpx rgba(0, 0, 0, 0.5);
+		animation: modalUp 0.3s ease-out;
+		box-sizing: border-box;
+	}
+
+	.modal-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 32rpx 36rpx;
+		border-bottom: 1rpx solid rgba(255, 255, 255, 0.12);
+	}
+
+	.modal-title {
+		font-size: 32rpx;
+		font-weight: bold;
+		background: linear-gradient(135deg, #a8b4ff, #f093fb);
+		-webkit-background-clip: text;
+		background-clip: text;
+		-webkit-text-fill-color: transparent;
+	}
+
+	.modal-close {
+		font-size: 40rpx;
+		color: rgba(255, 255, 255, 0.6);
+		padding: 0 10rpx;
+	}
+
+	.modal-body {
+		padding: 32rpx 36rpx 8rpx;
+	}
+
+	.form-item {
+		margin-bottom: 24rpx;
+	}
+
+	.form-label {
+		display: block;
+		font-size: 27rpx;
+		color: rgba(255, 255, 255, 0.85);
+		margin-bottom: 14rpx;
+	}
+
+	.form-input {
+		width: 100%;
+		height: 84rpx;
+		background: rgba(255, 255, 255, 0.08);
+		border: 1rpx solid rgba(255, 255, 255, 0.16);
+		border-radius: 22rpx;
+		padding: 0 26rpx;
+		font-size: 28rpx;
+		color: #fff;
+		box-sizing: border-box;
+		transition: all 0.25s ease;
+	}
+
+	.form-input:focus {
+		border-color: #a66bff;
+		background: rgba(255, 255, 255, 0.12);
+	}
+
+	.modal-footer {
+		display: flex;
+		gap: 20rpx;
+		padding: 24rpx 36rpx 36rpx;
+		border-top: 1rpx solid rgba(255, 255, 255, 0.1);
+	}
+
+	.modal-btn {
+		flex: 1;
+		height: 88rpx;
+		line-height: 88rpx;
+		border-radius: 44rpx;
+		font-size: 30rpx;
+		font-weight: 600;
+	}
+
+	.btn-cancel {
+		background: rgba(255, 255, 255, 0.1);
+		border: 1rpx solid rgba(255, 255, 255, 0.2);
+		color: rgba(255, 255, 255, 0.85);
+	}
+
+	.btn-confirm {
+		background: linear-gradient(135deg, #667eea, #a66bff);
+		color: #fff;
+		box-shadow: 0 10rpx 28rpx rgba(102, 126, 234, 0.4);
+	}
+
+	.btn-confirm[disabled] {
+		background: linear-gradient(135deg, #3a4073, #5a4a8a);
+		box-shadow: none;
+	}
+
+	.modal-btn::after {
+		border: none;
+	}
+
+	@keyframes modalUp {
+		from {
+			opacity: 0;
+			transform: translateY(40rpx) scale(0.96);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
 	}
 </style>

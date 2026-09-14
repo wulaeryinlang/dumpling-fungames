@@ -545,7 +545,7 @@ function goBack() {
 
   uni.navigateBack({
     fail: () => {
-      uni.switchTab({ url: '/pages/game/game' })
+      uni.reLaunch({ url: '/pages/game/game' })
     }
   })
 }

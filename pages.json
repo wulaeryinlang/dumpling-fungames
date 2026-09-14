@@ -9,6 +9,7 @@
 		{
 			"path": "pages/game/game",
 			"style": {
+				"navigationBarTitleText": "游戏",
 				"navigationStyle": "custom"
 			}
 		},
@@ -62,32 +63,12 @@
 
 	],
 	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "uni-app",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8",
-		"app-plus": {
-			"background": "#efeff4"
-		}
-	},
-	"tabBar": {
-		"color": "#999999",
-		"selectedColor": "#007AFF",
-		"backgroundColor": "#FFFFFF",
-		"borderStyle": "black",
-		"list": [
-			{
-				"pagePath": "pages/game/game",
-				"text": "游戏"
-			},
-			{
-				"pagePath": "pages/rank/rank",
-				"text": "排行榜"
-			},
-			{
-				"pagePath": "pages/profile/profile",
-				"text": "我的"
+			"navigationBarTextStyle": "black",
+			"navigationBarTitleText": "uni-app",
+			"navigationBarBackgroundColor": "#F8F8F8",
+			"backgroundColor": "#F8F8F8",
+			"app-plus": {
+				"background": "#efeff4"
 			}
-		]
+		}
 	}
-}
