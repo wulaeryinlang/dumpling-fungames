@@ -19,13 +19,6 @@
 				</view>
 			</view>
 
-			<view v-if="isAdmin" class="info-list admin-section">
-				<view class="info-item admin-entry" @click="goAdmin">
-					<text class="info-label">用户管理</text>
-					<text class="info-value admin-arrow">></text>
-				</view>
-			</view>
-
 			<view class="logout-section">
 				<button class="btn-logout" @click="logout">退出登录</button>
 			</view>
@@ -91,10 +84,6 @@
 			nicknameFirstChar() {
 				const name = this.userInfo.nickname || this.userInfo.username || '用'
 				return name.charAt(0).toUpperCase()
-			},
-			isAdmin() {
-				// 管理员(role=1)与超级管理员(role=2)可见用户管理入口
-				return this.userInfo && (this.userInfo.role === 1 || this.userInfo.role === 2)
 			}
 		},
 		onShow() {
@@ -124,13 +113,7 @@
 			}
 		},
 		methods: {
-			goAdmin() {
-				// 用户管理已作为底部 tab，使用 reLaunch 切换
-				uni.reLaunch({
-					url: '/pages/admin/admin'
-				})
-			},
-			async loadUserInfo() {
+				async loadUserInfo() {
 				const user = db.getCurrentUser()
 				if (user && user.id) {
 					// 优先使用新的进度API获取详细进度
@@ -345,10 +328,6 @@
 		overflow: hidden;
 	}
 
-	.admin-section {
-		margin-top: 24rpx;
-	}
-
 	.info-item {
 		display: flex;
 		justify-content: space-between;
@@ -359,17 +338,6 @@
 
 	.info-item:last-child {
 		border-bottom: none;
-	}
-
-	.admin-entry {
-		margin: 0 -30rpx;
-		padding: 34rpx 24rpx;
-		background: linear-gradient(90deg, rgba(255, 209, 102, 0.12), rgba(166, 107, 255, 0.08));
-	}
-
-	.admin-arrow {
-		color: #ffd166;
-		font-size: 20px;
 	}
 
 	.info-label {

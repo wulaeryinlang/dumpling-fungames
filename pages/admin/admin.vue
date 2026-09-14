@@ -98,14 +98,14 @@
 		</view>
 	</view>
 
-	<tab-bar></tab-bar>
-
 	<view class="denied-container" v-else>
 		<view class="denied-icon">🚫</view>
 		<view class="denied-title">无权限访问</view>
 		<view class="denied-desc">该页面仅管理员可见</view>
 		<button class="denied-btn" @tap="goHome">返回首页</button>
 	</view>
+
+	<tab-bar></tab-bar>
 
 	<!-- 新增/编辑弹窗 -->
 	<view class="modal-mask" v-if="showModal" @tap="closeModal">

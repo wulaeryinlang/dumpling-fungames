@@ -3,49 +3,60 @@
 	 <view class="page-inner">
 		<!-- 顶部信息栏 -->
 		<view class="header">
-			<view class="back-btn" @tap="goBack">←</view>
+			<view class="pause-btn" @tap="openPause">⏸</view>
 			<view class="level-title">{{ gameMode === 'endless' ? '无尽模式' : `第 ${levelIndex + 1} 关` }}</view>
-			<view class="target">{{ gameMode === 'endless' ? '限时挑战' : `目标: ${targetCount}个` }}</view>
+			<view class="target" v-if="gameMode === 'endless'">限时挑战</view>
+			<view class="target" v-else></view>
 		</view>
 
-		<!-- 分数显示 -->
-		<view class="score-board">
+		<!-- 无尽模式分数显示 -->
+		<view v-if="gameMode === 'endless'" class="score-board">
 			<view class="current-score">{{ score }}</view>
-			<view class="score-label">{{ gameMode === 'endless' ? '当前得分' : '当前得分' }}</view>
-			<view class="steps-info" :class="{ 'time-warning': gameMode === 'endless' && timeLeft <= 10 }">
-				{{ gameMode === 'endless' ? `时间: ${timeLeft}s` : `步数: ${currentSteps}/${maxSteps}` }}
+			<view class="score-label">当前得分</view>
+			<view class="steps-info" :class="{ 'time-warning': timeLeft <= 10 }">
+				时间: {{ timeLeft }}s
 			</view>
 		</view>
 
 		<!-- 目标进度 -->
 		<view v-if="gameMode !== 'endless'" class="target-progress">
-			<view class="target-info">
-				<image class="target-icon" :src="getIconSrc(targetColor)" mode="aspectFill" />
-				<view class="target-count">{{ eliminatedCount }}/{{ targetCount }}</view>
-			</view>
-			<view class="progress-bar-bg">
-				<view class="progress-bar-fill" :style="{ width: Math.min((eliminatedCount / targetCount) * 100, 100) + '%' }"></view>
+			<view class="target-cards">
+				<view class="target-card" :class="{ 'is-done': eliminatedCount >= targetCount }">
+					<image class="card-icon" :src="getIconSrc(targetColor)" mode="aspectFill" />
+					<view class="card-count">{{ Math.max(targetCount - eliminatedCount, 0) }}</view>
+					<view class="card-check" v-if="eliminatedCount >= targetCount">✓</view>
+				</view>
+				<view class="target-card steps-card">
+					<view class="card-num">{{ Math.max(maxSteps - currentSteps, 0) }}</view>
+					<view class="card-label">剩余步数</view>
+				</view>
 			</view>
 		</view>
 
-		<!-- 星星进度条 -->
+		<!-- 得分 + 星星进度条 -->
 		<view v-if="gameMode !== 'endless'" class="stars-progress">
-			<view class="stars-row">
-				<view
-					v-for="n in 3"
-					:key="n"
-					class="star-item"
-					:class="{ 'star-active': score >= (levels[levelIndex]?.starThresholds?.[n - 1] || 0) }"
-				>
-					<text class="star-icon">★</text>
-					<text class="star-require">{{ levels[levelIndex]?.starThresholds?.[n - 1] || 0 }}</text>
-				</view>
+			<view class="score-side">
+				<view class="side-score">{{ score }}</view>
+				<view class="side-label">当前得分</view>
 			</view>
-			<view class="score-progress-bg">
-				<view
-					class="score-progress-fill"
-					:style="{ width: Math.min((score / (levels[levelIndex]?.starThresholds?.[2] || 1)) * 100, 100) + '%' }"
-				></view>
+			<view class="stars-main">
+				<view class="stars-row">
+					<view
+						v-for="n in 3"
+						:key="n"
+						class="star-item"
+						:class="{ 'star-active': score >= (levels[levelIndex]?.starThresholds?.[n - 1] || 0) }"
+					>
+						<text class="star-icon">★</text>
+						<text class="star-require">{{ levels[levelIndex]?.starThresholds?.[n - 1] || 0 }}</text>
+					</view>
+				</view>
+				<view class="score-progress-bg">
+					<view
+						class="score-progress-fill"
+						:style="{ width: Math.min((score / (levels[levelIndex]?.starThresholds?.[2] || 1)) * 100, 100) + '%' }"
+					></view>
+				</view>
 			</view>
 		</view>
 
@@ -87,9 +98,21 @@
 		<!-- 提示按钮 -->
 		<view class="controls">
 			<button class="btn-hint" @tap="showHint">💡 提示</button>
-			<button class="btn-restart" @tap="restartLevel">🔄 重开</button>
 		</view>
 	 </view>
+
+		<!-- 暂停弹窗 -->
+		<view v-if="showPauseModal" class="modal-overlay">
+			<view class="modal-content">
+				<view class="pause-icon">⏸</view>
+				<view class="pause-title">已暂停</view>
+				<view class="modal-buttons pause-buttons">
+					<button class="btn-pause btn-home" @tap="pauseGoHome">主页</button>
+					<button class="btn-pause btn-restart" @tap="pauseRestart">重开</button>
+					<button class="btn-pause btn-continue" @tap="resumeGame">继续</button>
+				</view>
+			</view>
+		</view>
 
 		<!-- 通关弹窗 -->
 		<view v-if="showWinModal" class="modal-overlay">
@@ -190,6 +213,7 @@ export default {
 			showWinModal: false,
 			showLoseModal: false,
 			showEndlessModal: false,
+			showPauseModal: false,
 			isProcessing: false,
 			hintIndices: [],
 			hoverIndex: -1,
@@ -280,10 +304,10 @@ export default {
 			this.initBoard()
 		},
 	onShow() {
-		if (this.gameMode === 'endless') {
-			this.startTimer()
-		}
-	},
+			if (this.gameMode === 'endless' && !this.showPauseModal) {
+				this.startTimer()
+			}
+		},
 	onHide() {
 		this.stopTimer()
 	},
@@ -371,7 +395,7 @@ export default {
 
 		// 处理单元格点击
 		handleCellTap(index) {
-			if (this.isProcessing || this.showWinModal || this.showLoseModal) return
+			if (this.isProcessing || this.showWinModal || this.showLoseModal || this.showPauseModal) return
 
 			// 清除提示
 			this.hintIndices = []
@@ -1097,6 +1121,47 @@ export default {
 				this.initBoard()
 			},
 
+			// 打开暂停弹窗
+			openPause() {
+				if (this.showWinModal || this.showLoseModal || this.showEndlessModal) return
+				this.showPauseModal = true
+				this.stopTimer()
+				if (this.bgm) {
+					this.bgm.pause()
+				}
+			},
+
+			// 继续游戏
+			resumeGame() {
+				this.showPauseModal = false
+				if (this.gameMode === 'endless') {
+					this.startTimer()
+				}
+				if (this.bgm) {
+					this.bgm.play()
+				}
+			},
+
+			// 暂停中重开
+			pauseRestart() {
+				this.showPauseModal = false
+				if (this.gameMode === 'endless') {
+					this.restartEndless()
+				} else {
+					this.restartLevel()
+				}
+				if (this.bgm) {
+					this.bgm.play()
+				}
+			},
+
+			// 暂停中返回主页
+			pauseGoHome() {
+				this.showPauseModal = false
+				this.stopTimer()
+				this.goBack()
+			},
+
 		// 显示无尽模式结果
 		showEndlessResult() {
 			this.saveEndlessScore()
@@ -1200,12 +1265,12 @@ export default {
 	box-shadow: 0 16rpx 50rpx rgba(0, 0, 0, 0.25);
 }
 
-.back-btn {
+.pause-btn {
 	width: 72rpx;
 	height: 72rpx;
 	line-height: 68rpx;
 	text-align: center;
-	font-size: 40rpx;
+	font-size: 34rpx;
 	color: #fff;
 	background: rgba(255, 255, 255, 0.12);
 	border: 1rpx solid rgba(255, 255, 255, 0.2);
@@ -1213,7 +1278,7 @@ export default {
 	transition: all 0.2s;
 }
 
-.back-btn:active {
+.pause-btn:active {
 	transform: scale(0.9);
 	background: rgba(255, 255, 255, 0.22);
 }
@@ -1251,46 +1316,101 @@ export default {
 	-webkit-backdrop-filter: blur(20rpx);
 	border: 1rpx solid rgba(255, 255, 255, 0.12);
 	border-radius: 28rpx;
-	padding: 24rpx;
+	padding: 34rpx 24rpx 24rpx;
 	margin-bottom: 20rpx;
 	box-shadow: 0 16rpx 50rpx rgba(0, 0, 0, 0.25);
 }
 
-.target-info {
+.target-cards {
 	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 28rpx;
+}
+
+.target-card {
+	position: relative;
+	width: 132rpx;
+	height: 132rpx;
+	background: linear-gradient(160deg, #f7d9a8 0%, #edb876 100%);
+	border: 6rpx solid #b97a3c;
+	border-radius: 26rpx;
+	display: flex;
+	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 16rpx;
-	margin-bottom: 16rpx;
+	box-shadow: 0 10rpx 24rpx rgba(0, 0, 0, 0.35), inset 0 4rpx 10rpx rgba(255, 255, 255, 0.45);
 }
 
-.target-icon {
-	width: 60rpx;
-	height: 60rpx;
-	border-radius: 12rpx;
-	box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.25);
+/* 步数木牌：紫色系区分 */
+.steps-card {
+	background: linear-gradient(160deg, #cdd3ff 0%, #a3aef5 100%);
+	border-color: #5a63b8;
 }
 
-.target-count {
-	font-size: 36rpx;
+.card-num {
+	font-size: 52rpx;
+	font-weight: bold;
+	color: #3a3f7a;
+	line-height: 1.1;
+	text-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.5);
+}
+
+.card-label {
+	font-size: 20rpx;
+	color: rgba(58, 63, 122, 0.85);
+	margin-top: 2rpx;
+}
+
+.card-icon {
+	width: 88rpx;
+	height: 88rpx;
+	border-radius: 14rpx;
+	filter: drop-shadow(0 4rpx 8rpx rgba(0, 0, 0, 0.25));
+}
+
+.card-count {
+	position: absolute;
+	right: -10rpx;
+	bottom: -12rpx;
+	min-width: 52rpx;
+	padding: 0 10rpx;
+	height: 44rpx;
+	line-height: 44rpx;
+	text-align: center;
+	font-size: 28rpx;
 	font-weight: bold;
 	color: #fff;
-	text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.3);
+	background: linear-gradient(135deg, #2f9e44, #1f7a33);
+	border: 3rpx solid rgba(255, 255, 255, 0.85);
+	border-radius: 22rpx;
+	box-shadow: 0 6rpx 14rpx rgba(0, 0, 0, 0.35);
 }
 
-.progress-bar-bg {
-	width: 100%;
-	height: 20rpx;
-	background: rgba(255, 255, 255, 0.12);
-	border-radius: 10rpx;
-	overflow: hidden;
+.card-check {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 76rpx;
+	height: 76rpx;
+	line-height: 76rpx;
+	text-align: center;
+	font-size: 56rpx;
+	font-weight: bold;
+	color: #fff;
+	background: linear-gradient(135deg, #51cf66, #2f9e44);
+	border-radius: 50%;
+	border: 4rpx solid rgba(255, 255, 255, 0.9);
+	box-shadow: 0 8rpx 20rpx rgba(47, 158, 68, 0.5);
 }
 
-.progress-bar-fill {
-	height: 100%;
-	background: linear-gradient(90deg, #f093fb, #a66bff);
-	border-radius: 10rpx;
-	transition: width 0.5s ease;
+.target-card.is-done .card-icon {
+	opacity: 0.35;
+}
+
+.target-card.is-done .card-count {
+	background: linear-gradient(135deg, #51cf66, #2f9e44);
 }
 
 .stars-progress {
@@ -1302,6 +1422,41 @@ export default {
 	padding: 24rpx;
 	margin-bottom: 20rpx;
 	box-shadow: 0 16rpx 50rpx rgba(0, 0, 0, 0.25);
+	display: flex;
+	align-items: center;
+	gap: 24rpx;
+}
+
+.score-side {
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-width: 140rpx;
+	padding-right: 24rpx;
+	border-right: 1rpx solid rgba(255, 255, 255, 0.12);
+}
+
+.side-score {
+	font-size: 52rpx;
+	font-weight: bold;
+	line-height: 1.1;
+	background: linear-gradient(135deg, #f093fb 0%, #a66bff 60%, #667eea 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+}
+
+.side-label {
+	font-size: 22rpx;
+	color: rgba(255, 255, 255, 0.6);
+	margin-top: 4rpx;
+}
+
+.stars-main {
+	flex: 1;
+	min-width: 0;
 }
 
 .stars-row {
@@ -1613,7 +1768,7 @@ export default {
 	padding: 0 30rpx;
 }
 
-.btn-hint, .btn-restart {
+.btn-hint {
 	flex: 1;
 	height: 92rpx;
 	line-height: 92rpx;
@@ -1621,23 +1776,15 @@ export default {
 	font-size: 32rpx;
 	font-weight: bold;
 	box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.3);
-}
-
-.btn-hint {
 	background: linear-gradient(135deg, #ffd166, #ffa000);
 	color: #333;
 }
 
-.btn-restart {
-	background: linear-gradient(135deg, #667eea, #a66bff);
-	color: #fff;
-}
-
-.btn-hint:active, .btn-restart:active {
+.btn-hint:active {
 	transform: scale(0.96);
 }
 
-.btn-hint::after, .btn-restart::after {
+.btn-hint::after {
 	border: none;
 }
 
@@ -1796,6 +1943,64 @@ export default {
 
 .btn-next::after, .btn-back::after, .btn-retry::after {
 	border: none;
+}
+
+/* 暂停弹窗 */
+.pause-icon {
+	font-size: 96rpx;
+	margin-bottom: 10rpx;
+	display: inline-block;
+	color: #fff;
+}
+
+.pause-title {
+	font-size: 46rpx;
+	font-weight: bold;
+	background: linear-gradient(135deg, #a8b4ff, #f093fb);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	margin-bottom: 36rpx;
+}
+
+.pause-buttons {
+	flex-direction: row;
+}
+
+.btn-pause {
+	flex: 1;
+	height: 88rpx;
+	line-height: 88rpx;
+	border-radius: 44rpx;
+	font-size: 30rpx;
+	font-weight: bold;
+	padding: 0;
+}
+
+.btn-pause::after {
+	border: none;
+}
+
+.btn-pause:active {
+	transform: scale(0.96);
+}
+
+.btn-home {
+	background: rgba(255, 255, 255, 0.1);
+	border: 1rpx solid rgba(255, 255, 255, 0.2);
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.btn-pause.btn-restart {
+	background: linear-gradient(135deg, #ff7a7a, #ef5350);
+	color: #fff;
+	box-shadow: 0 10rpx 28rpx rgba(239, 83, 80, 0.35);
+}
+
+.btn-continue {
+	background: linear-gradient(135deg, #667eea, #a66bff);
+	color: #fff;
+	box-shadow: 0 10rpx 28rpx rgba(102, 126, 234, 0.4);
 }
 
 /* 宽屏（PC浏览器）：内容锁定为手机宽度居中 */

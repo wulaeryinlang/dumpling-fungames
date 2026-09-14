@@ -8,7 +8,8 @@
 			@tap="go(tab.path)"
 		>
 			<view class="tab-icon">
-				<text>{{ tab.icon }}</text>
+				<image v-if="tab.icon" class="icon-img" :src="tab.icon" mode="aspectFit" />
+				<text v-else class="icon-emoji">{{ tab.emoji }}</text>
 			</view>
 			<text class="tab-text">{{ tab.text }}</text>
 		</view>
@@ -19,10 +20,10 @@
 	import db from '@/utils/db.js'
 
 	const TAB_DEFS = [
-		{ path: '/pages/game/game', icon: '🎮', text: '游戏' },
-		{ path: '/pages/rank/rank', icon: '🏆', text: '排行榜' },
-		{ path: '/pages/profile/profile', icon: '👤', text: '我的' },
-		{ path: '/pages/admin/admin', icon: '⚙️', text: '用户管理' }
+		{ path: '/pages/game/game', icon: '/static/icon/game.png', emoji: '🎮', text: '游戏' },
+		{ path: '/pages/admin/admin', icon: '', emoji: '⚙️', text: '用户管理' },
+		{ path: '/pages/rank/rank', icon: '/static/icon/rank.png', emoji: '🏆', text: '排行榜' },
+		{ path: '/pages/profile/profile', icon: '/static/icon/profile.png', emoji: '👤', text: '我的' },
 	]
 
 	export default {
@@ -95,6 +96,22 @@
 		font-size: 44rpx;
 		line-height: 1;
 		opacity: 0.9;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.icon-emoji {
+		font-size: 44rpx;
+		filter: grayscale(0.7);
+		opacity: 0.9;
+		transition: all 0.25s ease;
+	}
+
+	.icon-img {
+		width: 52rpx;
+		height: 52rpx;
+		opacity: 0.75;
 		filter: grayscale(0.7);
 		transition: all 0.25s ease;
 	}
@@ -111,8 +128,18 @@
 
 	.tab-item.active .tab-icon {
 		opacity: 1;
+		transform: translateY(-4rpx);
+	}
+
+	.tab-item.active .icon-emoji {
 		filter: none;
-		transform: translateY(-4rpx) scale(1.1);
+		transform: scale(1.1);
+	}
+
+	.tab-item.active .icon-img {
+		opacity: 1;
+		filter: none;
+		transform: scale(1.08);
 	}
 
 	.tab-item.active .tab-text {
